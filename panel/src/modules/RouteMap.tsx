@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Snapshot } from "../model";
 import { statuses } from "../model";
-import { routeReference } from "../lib/route-reference";
+import { normalizeRouteSearch, routeReference } from "../lib/route-reference";
 import { colombiaOutline } from "../lib/colombia-reference";
 import {
   PanelAction,
@@ -24,26 +24,24 @@ export default function RouteMap({
 }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
+  const trips = new Map(state.trips.map((trip) => [trip.id, trip]));
+  const search = normalizeRouteSearch(query);
   const rows = state.deliveries
     .filter((d) => d.status !== "delivered")
-    .filter((d) =>
-      [d.customer_name, d.remittance_reference, d.destination_text]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-    );
-  const delivery = rows.find((d) => d.id === selected) || rows[0];
-  const trip = state.trips.find((t) => t.id === delivery?.trip_id);
-  const route: ReturnType<typeof routeReference> = delivery
-    ? routeReference(delivery, trip)
-    : { origin: undefined, destination: undefined };
-  const mappable = rows.filter((d) => {
-    const r = routeReference(
-      d,
-      state.trips.find((t) => t.id === d.trip_id),
-    );
-    return r.origin && r.destination;
-  }).length;
+    .flatMap((d) => {
+      const trip = trips.get(d.trip_id);
+      const labels = [d.customer_name, d.remittance_reference, d.invoice_reference,
+        d.origin_text, d.destination_text, trip?.route_label].join(" ");
+      return normalizeRouteSearch(labels).includes(search)
+        ? [{ d, trip, route: routeReference(d, trip) }]
+        : [];
+    });
+  const identified = rows.filter(({ route }) => route.origin && route.destination);
+  const shown = rows.find(({ d }) => d.id === selected) ?? identified[0] ?? rows[0];
+  const delivery = shown?.d;
+  const trip = shown?.trip;
+  const route = shown?.route ?? { origin: undefined, destination: undefined };
+  const mappable = identified.length;
   return (
     <>
       <div className="module-heading">
@@ -85,13 +83,13 @@ export default function RouteMap({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cliente, remesa o destino"
+              placeholder="Cliente, remesa, factura o ciudad"
             />
           </PanelField>
           <p>
             {rows.length} envíos activos · {mappable} recorridos identificables
           </p>
-          {rows.map((d) => (
+          {rows.map(({ d }) => (
             <button
               key={d.id}
               className="route-choice"
@@ -117,7 +115,11 @@ export default function RouteMap({
             aria-label={
               route.origin && route.destination
                 ? `Referencia entre ${route.origin.name} y ${route.destination.name}, no ubicación GPS`
-                : "Colombia: recorrido sin coordenadas identificables"
+                : route.origin
+                  ? `Origen de referencia: ${route.origin.name}; destino sin identificar`
+                  : route.destination
+                    ? `Destino de referencia: ${route.destination.name}; origen sin identificar`
+                    : "Colombia: sin ciudades de referencia identificadas"
             }
           >
             <rect width="600" height="720" fill="#eaf0ee" />
@@ -182,10 +184,9 @@ export default function RouteMap({
             </PanelStatus>
             <h2>{delivery.customer_name}</h2>
             <p>
-              {delivery.origin_text ||
-                trip?.route_label ||
-                "Origen sin registrar"}{" "}
-              → {delivery.destination_text || "Destino sin registrar"}
+              {route.origin?.name || delivery.origin_text?.trim() || "Origen sin identificar"}
+              {" → "}
+              {route.destination?.name || delivery.destination_text?.trim() || "Destino sin identificar"}
             </p>
             <p>
               Viaje: {trip?.route_label || "No disponible"} ·{" "}
@@ -193,8 +194,9 @@ export default function RouteMap({
             </p>
             {(!route.origin || !route.destination) && (
               <p>
-                No se reconocen ambas ciudades en la referencia local. No se
-                estimó la ubicación a partir de una dirección.
+                Sin ambas ciudades reconocidas no se dibuja una línea. Registra
+                la ciudad como nombre completo; no se estima una ubicación a
+                partir de una dirección.
               </p>
             )}
             <PanelAction onClick={() => onOpen(delivery.id)}>

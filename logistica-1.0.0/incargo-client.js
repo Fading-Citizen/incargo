@@ -72,7 +72,29 @@
   }
   function field(label,value){const box=document.createElement('div'),term=document.createElement('dt'),description=document.createElement('dd');term.textContent=label;description.textContent=value;box.append(term,description);return box;}
   if(globalThis.IncargoAccessRequests?.enabled)$('request-access-link').hidden=false;
-  const cargo=globalThis.IncargoCargo;
+  const cargo=globalThis.IncargoCargo,map=globalThis.IncargoClientMap;
+  let mapEndpoints={origin:null,destination:null},mapBlocked=false;
+  function resetMap(loading=false){
+    // Retain only catalog points from the current detail, never raw addresses.
+    mapEndpoints={origin:null,destination:null};mapBlocked=false;
+    if(!map){
+      const status=$('client-map-status');
+      if(status)status.textContent='No pudimos cargar el mapa de referencia. Puedes consultar los hitos por separado.';
+      return;
+    }
+    $('client-map').hidden=true;
+    $('client-map-svg').replaceChildren();
+    $('client-map-legend').replaceChildren();
+    $('client-map-status').textContent=loading?'Consultando ciudades del envío.':'Sin ciudades identificables para este envío.';
+  }
+  function blockMap(){resetMap();mapBlocked=true;}
+  function updateMap(endpoint,value){
+    if(!map||mapBlocked)return;
+    mapEndpoints[endpoint]=map.city(value);
+    const {origin,destination}=mapEndpoints;
+    $('client-map').hidden=!map.render($('client-map-svg'),$('client-map-legend'),origin,destination);
+    $('client-map-status').textContent=origin&&destination?'Ciudades registradas para este envío.':origin||destination?'Vista parcial: sólo una ciudad identificable.':'Sin ciudades identificables para este envío.';
+  }
   function resetCargo(){if(!cargo?.enabled)return;$('cargo-fields').replaceChildren();$('cargo-status').textContent='';$('cargo-retry').hidden=true;}
   async function loadCargo(id,active,selected){
     if(!cargo?.enabled)return;
@@ -80,19 +102,20 @@
     try{
       const rows=await rpc('incargo_client_delivery_cargo',{p_delivery:id},active.session);
       if(!current(active)||selected!==selection)return;
-      if(!Array.isArray(rows)||rows.length>1||rows.some(row=>!row||row.delivery_id!==id))throw Error('Invalid cargo');
+      if(!Array.isArray(rows)||rows.length>1||rows.some(row=>!row||row.delivery_id!==id)){blockMap();throw Error('Invalid cargo');}
+      if(!rows.length)blockMap();else updateMap('origin',rows[0].origin_text);
       const items=rows.length?cargo.fields(rows[0]):[];
       $('cargo-fields').replaceChildren(...items.map(([label,value])=>field(label,value)));
       $('cargo-status').textContent=rows.length?'Datos registrados por operaciones.':'No hay datos disponibles para este envío. Actualiza tus envíos para comprobar el acceso.';
     }catch(error){
       if(!current(active)||selected!==selection)return;
       if(/sesión terminó/.test(error.message)){clear();message(error.message,true);}
-      else{$('cargo-fields').replaceChildren();$('cargo-status').textContent='No pudimos consultar origen y carga. Reintenta.';$('cargo-retry').hidden=false;}
+      else{updateMap('origin');$('cargo-fields').replaceChildren();$('cargo-status').textContent='No pudimos consultar origen y carga. Reintenta.';$('cargo-retry').hidden=false;}
     }
   }
   if(cargo?.enabled)$('cargo-retry').onclick=()=>detailId?showDetail(detailId,detailTrigger):undefined;
   function resetDetail(){
-    resetCargo();
+    resetMap();resetCargo();
     detailId=null;$('logistics-fields').replaceChildren();$('logistics-status').textContent='';$('logistics-retry').hidden=true;$('detail-summary').replaceChildren();$('detail-reference').textContent='';$('detail-state').textContent='';$('detail-explanation').textContent='';$('detail-freshness').textContent='';$('detail-retry').hidden=true;
   }
   async function showDetail(id,trigger){
@@ -104,7 +127,7 @@
     $('detail-explanation').textContent=stateDescriptions[row.status]||'No hay una descripción disponible para este estado.';
     $('detail-summary').replaceChildren(field('Registrado en el sistema',formattedDate(row.created_at)),field('Último hito informado en la lista',row.last_event_at?formattedDate(row.last_event_at):'Sin hitos informados'));
     $('detail-freshness').textContent='Estado de la última consulta de envíos. Usa Actualizar envíos para comprobar cambios.';
-    resetCargo();$('logistics-fields').replaceChildren();$('logistics-status').textContent='Cargando datos logísticos.';$('logistics-retry').hidden=true;$('detail-retry').hidden=true;$('detail-title').focus?.();$('detail').scrollIntoView?.({block:'start'});$('milestones').replaceChildren();$('detail-status').textContent='Cargando hitos.';
+    resetMap(true);resetCargo();$('logistics-fields').replaceChildren();$('logistics-status').textContent='Cargando datos logísticos.';$('logistics-retry').hidden=true;$('detail-retry').hidden=true;$('detail-title').focus?.();$('detail').scrollIntoView?.({block:'start'});$('milestones').replaceChildren();$('detail-status').textContent='Cargando hitos.';
     try{
       if(!await revalidate(active)||selected!==selection)return;
       const logistics=loadLogistics(id,active,selected);
@@ -133,7 +156,8 @@
     try{
       const rows=await rpc('incargo_client_delivery_logistics',{p_delivery:id},active.session);
       if(!current(active)||selected!==selection)return;
-      if(!Array.isArray(rows)||rows.length>1||rows.some(row=>!row||row.delivery_id!==id||['destination_text','route_label','scheduled_date'].some(key=>row[key]!=null&&typeof row[key]!=='string')))throw Error('Invalid logistics');
+      if(!Array.isArray(rows)||rows.length>1||rows.some(row=>!row||row.delivery_id!==id||['destination_text','route_label','scheduled_date'].some(key=>row[key]!=null&&typeof row[key]!=='string'))){blockMap();throw Error('Invalid logistics');}
+      if(!rows.length)blockMap();else updateMap('destination',rows[0].destination_text);
       $('logistics-fields').replaceChildren();
       if(!rows.length){$('logistics-status').textContent='No hay datos logísticos disponibles para este envío. Actualiza tus envíos para comprobar el acceso.';return;}
       const row=rows[0];$('logistics-fields').append(field('Destino',row.destination_text?.trim()||'Sin destino registrado'),field('Ruta',row.route_label?.trim()||'Sin ruta registrada'),field('Fecha programada del viaje',scheduledDate(row.scheduled_date)));
@@ -141,7 +165,7 @@
     }catch(error){
       if(!current(active)||selected!==selection)return;
       if(/sesión terminó/.test(error.message)){clear();message(error.message,true);}
-      else{$('logistics-fields').replaceChildren();$('logistics-status').textContent='No pudimos consultar los datos logísticos. Reintenta la consulta.';$('logistics-retry').hidden=false;}
+      else{updateMap('destination');$('logistics-fields').replaceChildren();$('logistics-status').textContent='No pudimos consultar los datos logísticos. Reintenta la consulta.';$('logistics-retry').hidden=false;}
     }
   }
   $('logistics-retry').onclick=()=>detailId?showDetail(detailId,detailTrigger):undefined;
