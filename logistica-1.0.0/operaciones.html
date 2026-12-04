@@ -1,12 +1,26 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Incargo · Operaciones</title>
 <link rel="stylesheet" href="incargo-app.css"><link rel="stylesheet" href="incargo-operations.css"><link rel="stylesheet" href="panel-assets/panel.css">
-<script src="incargo-cargo.js" defer></script><script src="incargo-session.js" defer></script><script src="incargo-access-requests.js" defer></script><script src="panel-assets/panel.js?v=map-20261129" defer></script><script src="incargo-app.js" defer></script><script src="incargo-operations-ui.js" defer></script></head>
+<script src="incargo-cargo.js" defer></script><script src="incargo-session.js" defer></script><script src="incargo-access-requests.js" defer></script><script src="panel-assets/panel.js?v=map-20261129" defer></script><script src="incargo-app.js" defer></script><script src="incargo-operations-ui.js" defer></script><script src="incargo-inspection-reader.js" defer></script></head>
 <body class="operations-page">
 <a class="skip-link" href="#workspace">Saltar al espacio de trabajo</a>
 <header class="ops-header"><a class="brand" href="/"><img src="img/Logo.png" alt="Incargo · Logística y Transporte" width="172" height="50"></a><span class="header-divider" aria-hidden="true"></span><span class="header-context">Espacio de operaciones</span><a class="portal-link" href="cliente.html">Mis envíos <span aria-hidden="true">→</span></a></header>
-<main class="operations-main"><p id="notice" role="status" aria-live="polite"></p>
+<main class="operations-main"><p id="notice" role="status" aria-live="polite"></p><p id="aviso" role="status" aria-live="polite"></p>
 <section id="login" class="ops-login"><p class="eyebrow">ACCESO OPERATIVO</p><h1>Tu operación,<br>en un solo lugar.</h1><p>Viajes, entregas y seguimiento para el equipo de Incargo.</p><div class="login-card"><h2>Ingresar a Incargo</h2><p class="muted">Acceso para personal autorizado. Si aún no tienes cuenta, solicita habilitación al equipo de Incargo.</p><form id="login-form"><label>Correo <input name="email" type="email" autocomplete="username" required></label><label>Contraseña <input name="password" type="password" autocomplete="current-password" required></label><button>Ingresar</button></form></div></section>
+<section id="consulta" class="login-card" hidden>
+<button id="salir" type="button">Cerrar sesión</button>
+<nav aria-label="Gestión"><details open><summary>Gestión</summary><p>Inspecciones y vinculaciones</p><button id="abrir-inspecciones" type="button">Inspecciones</button></details></nav><div id="portal-inspecciones"><h2>Consultar formularios</h2>
+<form id="busqueda">
+<label>Placa, conductor o ciudad <input name="query" maxlength="100"></label>
+<label>Fecha <input name="fecha" type="date"></label>
+<button type="submit">Buscar</button>
+</form>
+<p id="estado-sync"></p>
+<section id="resultados" aria-label="Inspecciones registradas"></section>
+<button id="atras" type="button" hidden>Anterior</button>
+<button id="siguiente" type="button" hidden>Siguiente</button>
+<section id="detalle" aria-label="Detalle de la inspección" hidden></section></div>
+</section>
 <section id="workspace" hidden><div class="workspace-heading"><div><p class="eyebrow">INCARGO / GESTIÓN LOGÍSTICA</p><h1 id="role-title">Operaciones</h1><p class="workspace-description">Organiza el recorrido. Mantén cada entrega al día.</p></div><div class="account-actions"><button id="ops-refresh" class="secondary" type="button">Actualizar datos</button><button id="profile-toggle" class="secondary" type="button" aria-controls="profile" aria-expanded="false">Mi perfil</button><button id="logout" class="quiet-button" type="button">Salir</button></div></div>
 <section id="profile" class="card profile-card" aria-labelledby="profile-title" hidden><h2 id="profile-title" tabindex="-1">Mi perfil</h2><p class="muted">Datos de acceso de esta sesión.</p><dl><div><dt>Correo</dt><dd id="profile-email">No disponible</dd></div><div><dt>Rol</dt><dd id="profile-role">No disponible</dd></div></dl></section>
 
