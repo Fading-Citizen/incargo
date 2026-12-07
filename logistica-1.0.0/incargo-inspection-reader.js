@@ -1,14 +1,46 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id);
- let config, token, generation=0, request=0, page=0, filters={}, expiry;
+ let config, token, generation=0, request=0, page=0, filters={}, expiry, kind="inspections", printWindow=null;
  const status=msg=>{$('aviso').textContent=msg};
  const el=(tag,txt)=>{const node=document.createElement(tag);node.textContent=String(txt??'');return node};
- const labels={fecha:'Fecha',ciudad:'Ciudad',empresa:'Empresa',conductor:'Conductor',placa:'Placa',
+ const inspectionLabels={fecha:'Fecha',ciudad:'Ciudad',empresa:'Empresa',conductor:'Conductor',placa:'Placa',
   claseVehiculo:'Clase de vehículo',tipoCarroceria:'Carrocería',placasemirremolque:'Placa semirremolque',
   modelo:'Modelo',gps:'GPS documental',fechaSoat:'SOAT',fechaTecno:'Tecnomecánica',tipoTransporte:'Tipo de transporte'};
+ const affiliationLabels={ts:'Fecha de registro',nombreCompleto:'Nombre completo',tipoVinculacion:'Tipo de vinculación',
+  tipoVinculacionOtro:'Otro tipo',tipoIdentificacion:'Tipo de identificación',numeroIdentificacion:'Número de identificación',
+  aceptaContrato:'Aceptación registrada',versionContrato:'Versión registrada'};
+ const views={
+  inspections:{title:'Consultar inspecciones',search:'Placa, conductor o ciudad',plural:'inspecciones',detail:'Detalle de la inspección',
+   labels:inspectionLabels,summary:row=>[row.fecha,row.placa,row.conductor,row.ciudad]},
+  affiliations:{title:'Consultar vinculaciones temporales',search:'Nombre, identificación o tipo',plural:'vinculaciones',
+   detail:'Detalle de la vinculación',labels:affiliationLabels,summary:row=>[row.ts,row.nombreCompleto,row.tipoVinculacion]}
+ };
+ function setKind(next){
+  kind=next;page=0;filters={};
+  const cfg=views[kind];
+  $('abrir-inspecciones').setAttribute('aria-pressed',String(kind==='inspections'));
+  $('abrir-vinculaciones').setAttribute('aria-pressed',String(kind==='affiliations'));
+  $('titulo-consulta').textContent=cfg.title;$('criterio-consulta').textContent=cfg.search;
+  $('resultados').setAttribute('aria-label',cfg.title);$('resultados').replaceChildren();
+  $('atras').hidden=true;$('siguiente').hidden=true;$('estado-sync').textContent='';$('busqueda').reset();
+ }
+ function printRecord(container){
+  if(!token||!container.isConnected)return;
+  if(printWindow&&!printWindow.closed)printWindow.close();
+  const w=window.open('','_blank');if(!w){status('Permite las ventanas emergentes para guardar el PDF.');return;}
+  printWindow=w;w.opener=null;
+  const d=w.document;
+  d.documentElement.lang='es';d.title='Incargo - '+views[kind].detail;
+  const meta=d.createElement('meta');meta.httpEquiv='Content-Security-Policy';meta.content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";d.head.append(meta);
+  const style=d.createElement('style');style.textContent='body{font:14px system-ui,sans-serif;margin:2rem;color:#17232c}dt{font-weight:bold;margin-top:.6rem}dd{margin-left:0;overflow-wrap:anywhere}li{margin-bottom:.3rem}@media print{button{display:none}}';d.head.append(style);
+  const copy=el('p',kind==='affiliations'?'Copia informativa. No reemplaza el contrato original ni acredita la autenticidad de una firma.':'Copia informativa. Contiene los datos visibles en la consulta de Contabilidad.');
+  const again=d.importNode(el('button','Imprimir / guardar PDF'),true);again.type='button';again.addEventListener('click',()=>w.print());
+  d.body.replaceChildren(again,d.importNode(el('h1','Incargo'),true),d.importNode(copy,true),d.importNode(container,true));
+  w.focus();w.print();
+ }
  function clear(msg=''){
-  generation++;token=null;clearTimeout(expiry);page=0;filters={};
+  generation++;token=null;clearTimeout(expiry);if(printWindow&&!printWindow.closed)printWindow.close();printWindow=null;setKind('inspections');
   $('consulta').hidden=true;$('login').hidden=false;$('detalle').replaceChildren();
   $('resultados').replaceChildren();$('estado-sync').textContent='';$('login-form').reset();$('busqueda').reset();
   status(msg);
@@ -21,7 +53,7 @@
   return {url:origin.origin,key:c.publishableKey};
  }
  async function rpc(params){
-  const r=await fetch(config.url+'/rest/v1/rpc/incargo_accounting_inspections',{
+  const r=await fetch(config.url+'/rest/v1/rpc/incargo_accounting_'+kind,{
     method:'POST',headers:{apikey:config.key,Authorization:'Bearer '+token,'Content-Type':'application/json'},
     body:JSON.stringify(params),cache:'no-store'});
   if([401,403].includes(r.status))throw Error('AUTH');
@@ -33,7 +65,7 @@
   $('estado-sync').textContent=last?(data.stale?'Puede que falten formularios recientes. ':'')+'Última sincronización: '+last+' (Colombia).':'Aún no hay una sincronización confirmada.';
  }
  async function load(next=0){
-  const gen=generation,id=++request;status('Consultando…');$('detalle').hidden=true;$('detalle').replaceChildren();
+  const gen=generation,id=++request,cfg=views[kind];status('Consultando…');$('detalle').hidden=true;$('detalle').replaceChildren();
   try {
     const data=await rpc({...filters,p_page:next});
     if(gen!==generation||id!==request)return;
@@ -41,28 +73,32 @@
     if(!Array.isArray(rows))throw Error('Consulta no disponible.');
     const list=el('ul','');
     for(const row of rows){
-      const item=el('li',[row.fecha,row.placa,row.conductor,row.ciudad].filter(Boolean).join(' · ')+' ');
+      const item=el('li',cfg.summary(row).filter(Boolean).join(' · ')+' ');
       const b=el('button','Ver expediente');b.type='button';b.addEventListener('click',()=>detail(row.id));item.append(b);list.append(item);
     }
-    $('resultados').replaceChildren(rows.length?list:el('p','No se encontraron inspecciones.'));
+    $('resultados').replaceChildren(rows.length?list:el('p','No se encontraron '+cfg.plural+'.'));
     $('atras').hidden=page===0;$('siguiente').hidden=!data.hasMore;status('');
-  }catch(e){if(gen===generation&&id===request){if(e.message==='AUTH')clear('La cuenta no tiene acceso o la sesión venció.');else status('No pudimos consultar las inspecciones. Intenta nuevamente.');}}
+  }catch(e){if(gen===generation&&id===request){if(e.message==='AUTH')clear('La cuenta no tiene acceso o la sesión venció.');else status('No pudimos consultar '+cfg.plural+'. Intenta nuevamente.');}}
  }
  async function detail(id){
-  const gen=generation,seq=++request;status('Abriendo expediente…');$('detalle').hidden=true;$('detalle').replaceChildren();
+  const gen=generation,seq=++request,cfg=views[kind];status('Abriendo expediente…');$('detalle').hidden=true;$('detalle').replaceChildren();
   try {
     const data=await rpc({p_id:id});if(gen!==generation||seq!==request)return;
-    updateFreshness(data);$('detalle').hidden=false;
-    if(!data.record){$('detalle').replaceChildren(el('p','No se encontró la inspección.'));status('');return;}
+    updateFreshness(data);$('detalle').hidden=false;$('detalle').setAttribute('aria-label',cfg.detail);
+    if(!data.record){$('detalle').replaceChildren(el('p','No se encontró el expediente.'));status('');return;}
     const fields=el('dl','');
-    for(const [key,label] of Object.entries(labels)){const value=data.record.fields?.[key];if(value)fields.append(el('dt',label),el('dd',value))}
+    for(const [key,label] of Object.entries(cfg.labels)){const value=data.record.fields?.[key];if(value)fields.append(el('dt',label),el('dd',value))}
     const checks=el('ul','');let items=data.record.items;
     if(typeof items==='string'){try{items=JSON.parse(items)}catch{items=null}}
     if(Array.isArray(items)){
       for(const x of items.slice(0,200))if(x&&typeof x.label==='string'&&typeof x.value==='string')
         checks.append(el('li',[x.label,x.value,typeof x.obs==='string'?x.obs:''].filter(Boolean).join(' · ')));
     }
-    $('detalle').replaceChildren(el('h2','Detalle de la inspección'),fields,el('h3','Ítems de inspección'),checks.childElementCount?checks:el('p','No hay ítems legibles en este formulario.'));
+    const content=el('div','');content.append(el('h2',cfg.detail),fields);
+    if(kind==='inspections')content.append(el('h3','Ítems de inspección'),checks.childElementCount?checks:el('p','No hay ítems legibles en este formulario.'));
+    const download=el('button','Imprimir copia / guardar PDF');download.type='button';
+    download.addEventListener('click',()=>printRecord(content));
+    $('detalle').replaceChildren(content,download);
     $('detalle').scrollIntoView({block:'nearest'});status('');
   }catch(e){if(gen===generation&&seq===request){if(e.message==='AUTH')clear('La cuenta no tiene acceso o la sesión venció.');else status('No pudimos abrir el expediente.');}}
  }
@@ -85,7 +121,9 @@
     f.reset();$('login').hidden=true;$('consulta').hidden=false;
   }catch{if(gen===generation)clear('No pudimos confirmar tu cuenta. Revisa el correo y la contraseña.');}finally{b.disabled=false;}
  },{capture:true});
- $('abrir-inspecciones').addEventListener('click',()=>$('portal-inspecciones').scrollIntoView({block:'nearest'}));
+ for(const [id,next] of [['abrir-inspecciones','inspections'],['abrir-vinculaciones','affiliations']]){
+  $(id).addEventListener('click',()=>{if(!token)return;if(kind!==next){setKind(next);void load();}$('portal-inspecciones').scrollIntoView({block:'nearest'});});
+ }
  $('busqueda').addEventListener('submit',e=>{
   e.preventDefault();const form=new FormData(e.currentTarget);
   filters={p_query:String(form.get('query')??'').trim(),p_date:String(form.get('fecha')??'')};void load();
