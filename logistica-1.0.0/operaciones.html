@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Incargo · Operaciones</title>
 <link rel="stylesheet" href="incargo-app.css"><link rel="stylesheet" href="incargo-operations.css"><link rel="stylesheet" href="panel-assets/panel.css">
-<script src="incargo-cargo.js" defer></script><script src="incargo-session.js" defer></script><script src="incargo-access-requests.js" defer></script><script src="panel-assets/panel.js?v=map-20261129" defer></script><script src="incargo-app.js" defer></script><script src="incargo-operations-ui.js" defer></script><script src="incargo-inspection-reader.js?v=accounting-20261208" defer></script></head>
+<script src="incargo-cargo.js" defer></script><script src="incargo-session.js" defer></script><script src="incargo-access-requests.js" defer></script><script src="panel-assets/panel.js?v=map-20261129" defer></script><script src="incargo-app.js" defer></script><script src="incargo-operations-ui.js" defer></script><script src="incargo-inspection-reader.js?v=accounting-bogota-20261208" defer></script></head>
 <body class="operations-page">
 <a class="skip-link" href="#workspace">Saltar al espacio de trabajo</a>
 <header class="ops-header"><a class="brand" href="/"><img src="img/Logo.png" alt="Incargo · Logística y Transporte" width="172" height="50"></a><span class="header-divider" aria-hidden="true"></span><span class="header-context">Espacio de operaciones</span><a class="portal-link" href="cliente.html">Mis envíos <span aria-hidden="true">→</span></a></header>
@@ -12,7 +12,7 @@
 <nav aria-label="Gestión"><details open><summary>Gestión</summary><p>Inspecciones y vinculaciones</p><button id="abrir-inspecciones" type="button" aria-pressed="true">Inspecciones</button> <button id="abrir-vinculaciones" type="button" aria-pressed="false">Vinculaciones temporales</button></details></nav><div id="portal-inspecciones"><h2 id="titulo-consulta">Consultar inspecciones</h2>
 <form id="busqueda">
 <label><span id="criterio-consulta">Placa, conductor o ciudad</span> <input name="query" maxlength="100"></label>
-<label>Fecha <input name="fecha" type="date"></label>
+<label><span id="etiqueta-fecha-contable">Fecha</span> <input name="fecha" type="date"></label>
 <button type="submit">Buscar</button>
 </form>
 <p id="estado-sync"></p>

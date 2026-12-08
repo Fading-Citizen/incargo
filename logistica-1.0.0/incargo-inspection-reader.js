@@ -7,17 +7,21 @@
  const inspectionLabels={fecha:'Fecha',ciudad:'Ciudad',empresa:'Empresa',conductor:'Conductor',placa:'Placa',
   claseVehiculo:'Clase de vehículo',tipoCarroceria:'Carrocería',placasemirremolque:'Placa semirremolque',
   modelo:'Modelo',gps:'GPS documental',fechaSoat:'SOAT',fechaTecno:'Tecnomecánica',tipoTransporte:'Tipo de transporte'};
- const affiliationLabels={ts:'Fecha de registro',nombreCompleto:'Nombre completo',tipoVinculacion:'Tipo de vinculación',
+ const affiliationLabels={ts:'Marca de tiempo original',nombreCompleto:'Nombre completo',tipoVinculacion:'Tipo de vinculación',
   tipoVinculacionOtro:'Otro tipo',tipoIdentificacion:'Tipo de identificación',numeroIdentificacion:'Número de identificación',
   aceptaContrato:'Aceptación registrada',versionContrato:'Versión registrada'};
+ // The RPC computes this once from the stored timestamp. Do not infer a calendar day from the user's timezone.
+ const bogotaLabel=day=>typeof day==='string'&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)
+  ?day.slice(8,10)+'/'+day.slice(5,7)+'/'+day.slice(0,4)+' (Colombia)':'Fecha sin confirmar';
  const views={
   inspections:{title:'Consultar inspecciones',search:'Placa, conductor o ciudad',plural:'inspecciones',detail:'Detalle de la inspección',
    labels:inspectionLabels,summary:row=>[row.fecha,row.placa,row.conductor,row.ciudad]},
   affiliations:{title:'Consultar vinculaciones temporales',search:'Nombre, identificación o tipo',plural:'vinculaciones',
-   detail:'Detalle de la vinculación',labels:affiliationLabels,summary:row=>[row.ts,row.nombreCompleto,row.tipoVinculacion]}
+   detail:'Detalle de la vinculación',labels:affiliationLabels,summary:row=>[bogotaLabel(row.registrationDay),row.nombreCompleto,row.tipoVinculacion]}
  };
  function setKind(next){
   kind=next;page=0;filters={};
+  const dateLabel=$('etiqueta-fecha-contable');if(dateLabel)dateLabel.textContent=kind==='affiliations'?'Fecha de registro en Colombia':'Fecha';
   const cfg=views[kind];
   $('abrir-inspecciones').setAttribute('aria-pressed',String(kind==='inspections'));
   $('abrir-vinculaciones').setAttribute('aria-pressed',String(kind==='affiliations'));
@@ -108,6 +112,7 @@
     if(data.record===null){$('detalle').replaceChildren(el('p','No se encontró el expediente.'));status('');return;}
     if(data.record?.id!==id||!data.record.fields||typeof data.record.fields!=='object'||Array.isArray(data.record.fields))throw Error('Registro no confirmado.');
     const fields=el('dl','');
+    if(kind==='affiliations')fields.append(el('dt','Fecha de registro en Colombia'),el('dd',bogotaLabel(data.record.registrationDay)));
     for(const [key,label] of Object.entries(cfg.labels)){const value=data.record.fields?.[key];if(value)fields.append(el('dt',label),el('dd',value))}
     const checks=el('ul','');let items=data.record.items;
     if(typeof items==='string'){try{items=JSON.parse(items)}catch{items=null}}
