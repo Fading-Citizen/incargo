@@ -25,6 +25,12 @@
   $('resultados').setAttribute('aria-label',cfg.title);$('resultados').replaceChildren();
   $('atras').hidden=true;$('siguiente').hidden=true;$('estado-sync').textContent='';$('busqueda').reset();
  }
+ // Use a single recoverable action, scoped to the active request. Never re-use
+ // results or a print action from a filter, page or document that failed to load.
+ function retryButton(label, action) {
+  const button=el('button',label);button.type='button';button.className='secondary';
+  button.addEventListener('click',action,{once:true});return button;
+ }
  function printRecord(container){
   if(!token||!container.isConnected)return;
   if(printWindow&&!printWindow.closed)printWindow.close();
@@ -65,27 +71,42 @@
   $('estado-sync').textContent=last?(data.stale?'Puede que falten formularios recientes. ':'')+'Última sincronización: '+last+' (Colombia).':'Aún no hay una sincronización confirmada.';
  }
  async function load(next=0){
-  const gen=generation,id=++request,cfg=views[kind];status('Consultando…');$('detalle').hidden=true;$('detalle').replaceChildren();
+  const gen=generation,id=++request,cfg=views[kind];
+  status('Consultando…');$('detalle').hidden=true;$('detalle').replaceChildren();
+  $('resultados').replaceChildren();$('estado-sync').textContent='';
+  $('atras').hidden=true;$('siguiente').hidden=true;
   try {
     const data=await rpc({...filters,p_page:next});
     if(gen!==generation||id!==request)return;
-    page=next;updateFreshness(data);const rows=data.records;
-    if(!Array.isArray(rows))throw Error('Consulta no disponible.');
+    const rows=data.records;
+    if(!Array.isArray(rows)||typeof data.hasMore!=='boolean'||!rows.every(row=>row&&typeof row.id==='string'&&/^[0-9a-f]{64}$/.test(row.id)))throw Error('Consulta no disponible.');
+    page=next;updateFreshness(data);
     const list=el('ul','');
     for(const row of rows){
       const item=el('li',cfg.summary(row).filter(Boolean).join(' · ')+' ');
       const b=el('button','Ver expediente');b.type='button';b.addEventListener('click',()=>detail(row.id));item.append(b);list.append(item);
     }
     $('resultados').replaceChildren(rows.length?list:el('p','No se encontraron '+cfg.plural+'.'));
-    $('atras').hidden=page===0;$('siguiente').hidden=!data.hasMore;status('');
-  }catch(e){if(gen===generation&&id===request){if(e.message==='AUTH')clear('La cuenta no tiene acceso o la sesión venció.');else status('No pudimos consultar '+cfg.plural+'. Intenta nuevamente.');}}
+    $('atras').hidden=page===0;$('siguiente').hidden=!data.hasMore;
+    status('Página '+(page+1)+' · '+rows.length+(rows.length===1?' expediente':' expedientes')+' en esta página.');
+    return true;
+  }catch(e){
+    if(gen!==generation||id!==request)return false;
+    if(e.message==='AUTH')clear('La cuenta no tiene acceso o la sesión venció.');
+    else {
+      status('No pudimos consultar '+cfg.plural+'. No se muestran resultados anteriores.');
+      $('resultados').replaceChildren(retryButton('Reintentar consulta',()=>void load(next)));
+    }
+    return false;
+  }
  }
  async function detail(id){
   const gen=generation,seq=++request,cfg=views[kind];status('Abriendo expediente…');$('detalle').hidden=true;$('detalle').replaceChildren();
   try {
     const data=await rpc({p_id:id});if(gen!==generation||seq!==request)return;
     updateFreshness(data);$('detalle').hidden=false;$('detalle').setAttribute('aria-label',cfg.detail);
-    if(!data.record){$('detalle').replaceChildren(el('p','No se encontró el expediente.'));status('');return;}
+    if(data.record===null){$('detalle').replaceChildren(el('p','No se encontró el expediente.'));status('');return;}
+    if(data.record?.id!==id||!data.record.fields||typeof data.record.fields!=='object'||Array.isArray(data.record.fields))throw Error('Registro no confirmado.');
     const fields=el('dl','');
     for(const [key,label] of Object.entries(cfg.labels)){const value=data.record.fields?.[key];if(value)fields.append(el('dt',label),el('dd',value))}
     const checks=el('ul','');let items=data.record.items;
@@ -100,7 +121,15 @@
     download.addEventListener('click',()=>printRecord(content));
     $('detalle').replaceChildren(content,download);
     $('detalle').scrollIntoView({block:'nearest'});status('');
-  }catch(e){if(gen===generation&&seq===request){if(e.message==='AUTH')clear('La cuenta no tiene acceso o la sesión venció.');else status('No pudimos abrir el expediente.');}}
+  }catch(e){
+    if(gen!==generation||seq!==request)return;
+    if(e.message==='AUTH')clear('La cuenta no tiene acceso o la sesión venció.');
+    else {
+      status('No pudimos confirmar el expediente seleccionado.');
+      $('detalle').hidden=false;
+      $('detalle').replaceChildren(retryButton('Reintentar expediente',()=>void detail(id)));
+    }
+  }
  }
  $('login-form').addEventListener('submit',async e=>{
   const f=e.currentTarget;
@@ -116,8 +145,8 @@
     const login=await r.json();if(gen!==generation)return;
     if(typeof login.access_token!=='string'||!(Number(login.expires_in)>0))throw Error('AUTH');
     token=login.access_token;clearTimeout(expiry);expiry=setTimeout(()=>clear('Sesión vencida. Ingresa nuevamente.'),Math.min(Number(login.expires_in),3600)*1000);
-    await load();if(gen!==generation||!token)return;
-    if(!$('resultados').childElementCount){clear('No pudimos confirmar el acceso. Intenta nuevamente.');return;}
+    const confirmed=await load();if(gen!==generation||!token)return;
+    if(!confirmed){clear('No pudimos confirmar el acceso. Intenta nuevamente.');return;}
     f.reset();$('login').hidden=true;$('consulta').hidden=false;
   }catch{if(gen===generation)clear('No pudimos confirmar tu cuenta. Revisa el correo y la contraseña.');}finally{b.disabled=false;}
  },{capture:true});
