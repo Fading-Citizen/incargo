@@ -20,6 +20,7 @@
   function clear(){
     reloadEpoch++;clientAccounts=[];publishPanel('signed-out');
     accessRequests?.reset();
+    pucPilot?.clear();
     if(cargo?.enabled)$('delivery-form').reset();
     generation++;departures.clear();departureInFlight=false;confirmationAttempt=null;confirmationBusy=false;$('confirm-form').reset();$('issue-form').reset();confirmationControls();retained?.clear();clearTimeout(expiryTimer);session=null;role=null;trips=[];deliveries=[];drivers=[];selectedId=null;
     closeProfile();$('login-form').querySelector('button').disabled=false;$('profile-email').textContent='No disponible';$('profile-role').textContent='No disponible';
@@ -54,6 +55,7 @@
   }
   const rest=(table,query='',options={})=>request(`/rest/v1/${table}?${query}`,options);
   const rpc=(name,body)=>request(`/rest/v1/rpc/${name}`,{method:'POST',body});
+  const pucPilot=globalThis.IncargoPucPilot?.create({root:$('ops-puc-panel'),button:$('puc-open'),rpc});
   const accessRequests=globalThis.IncargoAccessRequests?.enabled?globalThis.IncargoAccessRequests.createOperations({root:$('client-requests'),rpc,document}):null;
   function renderProfile(){
     const email=typeof session?.user?.email==='string'?session.user.email.trim():'';
@@ -203,7 +205,7 @@
     $('login').hidden=true;$('workspace').hidden=false;$('ops').hidden=role!=='operations';$('driver').hidden=role!=='driver';
     $('role-title').textContent=role==='operations'?'Operaciones':'Mis viajes';renderProfile();closeProfile();
     clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>{if(session===next){clear();notice('Tu sesión terminó. Ingresa nuevamente.',true);}},Math.min(2147483647,Math.max(0,next.expires_at*1000-Date.now())));
-    await reload();check(next,attempt);if(role==='operations'&&globalThis.IncargoPanel)document.querySelector('[data-panel="ops-dashboard-panel"]')?.click?.();notice('Sesión activa en esta pestaña.');
+    await reload();check(next,attempt);if(role==='operations'&&globalThis.IncargoPanel)document.querySelector('[data-panel="ops-dashboard-panel"]')?.click?.();if(role==='operations')void pucPilot?.ready();notice('Sesión activa en esta pestaña.');
   }
   $('login-form').onsubmit=async event=>{
     event.preventDefault();const form=event.currentTarget,button=form.querySelector('button');clear();const attempt=generation;button.disabled=true;
