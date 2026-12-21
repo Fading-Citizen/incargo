@@ -150,7 +150,7 @@
  }
  function updateFreshness(data){
   const last=data.lastSync?new Intl.DateTimeFormat('es-CO',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Bogota'}).format(new Date(data.lastSync)):null;
-  $('estado-sync').textContent=last?(data.stale?'Puede que falten formularios recientes. ':'')+'Última sincronización: '+last+' (Colombia).':'Aún no hay una sincronización confirmada.';
+  $('estado-sync').textContent=last?(data.stale?(kind==='inspections'?'El historial importado puede estar incompleto. ':'Puede que falten formularios recientes. '):'')+(kind==='inspections'?'Última sincronización del historial: ':'Última sincronización: ')+last+' (Colombia).':'Aún no hay una sincronización confirmada.';
  }
  async function load(next=0){
   const gen=generation,id=++request,cfg=views[kind];
@@ -165,7 +165,7 @@
     page=next;updateFreshness(data);
     const list=el('ul','');
     for(const row of rows){
-      const item=el('li',cfg.summary(row).filter(Boolean).join(' · ')+' ');
+      const item=el('li',cfg.summary(row).filter(Boolean).join(' · ')+(kind==='inspections'&&row.source==='native'?' · Registro directo':'')+' ');
       const b=el('button','Ver expediente');b.type='button';b.addEventListener('click',()=>detail(row.id));item.append(b);list.append(item);
     }
     $('resultados').replaceChildren(rows.length?list:el('p','No se encontraron '+cfg.plural+'.'));
