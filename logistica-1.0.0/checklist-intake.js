@@ -13,6 +13,16 @@
   const explain=text=>{message.textContent=text;};
   const ready=()=>verification==='rate-limited' || (verification==='turnstile' && Boolean(token));
   const enable=()=>{submit.disabled=sending || !again.hidden || !ready();};
+  async function fetchBounded(url, options, ms) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      const response = await fetch(url, {...options, signal:controller.signal});
+      return {response, body:await response.json()};
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   function script() {
     if (globalThis.turnstile?.render) return Promise.resolve();
     if (scriptPromise) return scriptPromise;
@@ -32,8 +42,7 @@
     if (loading||sending) return;
     loading=true;check.hidden=true;
     try {
-      const response=await fetch(endpoint,{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(7000)});
-      const config=await response.json();
+      const {response,body:config}=await fetchBounded(endpoint,{cache:"no-store",credentials:"omit"},7000);
       if (!response.ok||!["rate-limited","turnstile"].includes(config.verification)) throw Error("config");
       if (config.verification==="rate-limited") {
         verification="rate-limited";widget.hidden=true;enable();
@@ -86,12 +95,11 @@
     sending=true;enable();check.hidden=true;spinner.style.display="flex";
     const attempt=pending;
     try {
-      const response=await fetch(endpoint,{
+      const {response,body:result}=await fetchBounded(endpoint,{
         method:"POST",headers:{"Content-Type":"application/json"},
-        credentials:"omit",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(22000),
+        credentials:"omit",cache:"no-store",redirect:"error",
         body:JSON.stringify({requestId:attempt.requestId,payload:attempt.payload,challenge:verification==="rate-limited"?null:token})
-      });
-      const result=await response.json();
+      },22000);
       if (!response.ok) {
         if ([400,413,415,422].includes(response.status) && !attempt.uncertain) {
           pending=null;unlockInputs();submit.textContent="Enviar inspección";
