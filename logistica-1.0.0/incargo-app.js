@@ -296,6 +296,13 @@
     await request('/rest/v1/'+table,{method:'POST',body:{id:requestId,...payload}});
   }
   globalThis.IncargoOperations=Object.freeze({
+    async nativeInspections(input) {
+      requireOperations();
+      const active=session, attempt=generation;
+      const result=await rpc('incargo_native_inspection_operations', input);
+      check(active,attempt);
+      return result;
+    },
     async legacyCorrect(kind,input){
       requireOperations();if(!['inspections','affiliations'].includes(kind))throw Error('Tipo de expediente no válido.');
       const active=session,attempt=generation;

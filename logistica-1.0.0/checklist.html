@@ -72,7 +72,8 @@
 </header>
 
 <main class="checklist-shell">
-<form id="checklistForm">
+<form id="checklistForm" method="post" action="/api/incargo-inspection-intake">
+  <noscript><p>Activa JavaScript para verificar el envío. El formulario no guarda datos sin confirmación.</p></noscript>
 
   <!-- DATOS GENERALES -->
   <div class="section-card">
@@ -84,23 +85,23 @@
       </div>
       <div class="col-6">
         <label class="form-label" for="ciudad">Ciudad</label>
-        <input type="text" class="form-control" name="ciudad" placeholder="Ej. Medellín" required id="ciudad">
+        <input type="text" class="form-control" name="ciudad" maxlength="120" placeholder="Ej. Medellín" required id="ciudad">
       </div>
       <div class="col-12">
         <label class="form-label" for="empresa">Empresa</label>
-        <input type="text" class="form-control" name="empresa" value="Incargo" required id="empresa">
+        <input type="text" class="form-control" name="empresa" maxlength="160" value="Incargo" required id="empresa">
       </div>
       <div class="col-12">
         <label class="form-label" for="conductor">Nombre del Conductor</label>
-        <input type="text" class="form-control" name="conductor" placeholder="Nombre completo" required id="conductor">
+        <input type="text" class="form-control" name="conductor" maxlength="160" placeholder="Nombre completo" required id="conductor">
       </div>
       <div class="col-6">
         <label class="form-label" for="licencia">N° de Licencia</label>
-        <input type="text" class="form-control" name="licencia" required id="licencia">
+        <input type="text" class="form-control" name="licencia" maxlength="80" required id="licencia">
       </div>
       <div class="col-6">
         <label class="form-label" for="placa">Placa <span class="text-danger">*</span></label>
-        <input type="text" class="form-control text-uppercase" name="placa" id="placa" placeholder="ABC-123" required>
+        <input type="text" class="form-control text-uppercase" name="placa" maxlength="24" id="placa" placeholder="ABC-123" required>
       </div>
 
       <div class="col-6">
@@ -131,12 +132,12 @@
 
       <div class="col-12 hidden" id="placaSemiWrap">
         <label class="form-label" for="placaSemirremolque">Placa Semirremolque <span class="text-danger">*</span></label>
-        <input type="text" class="form-control text-uppercase" name="placaSemirremolque" id="placaSemirremolque" placeholder="XYZ-987">
+        <input type="text" class="form-control text-uppercase" name="placaSemirremolque" maxlength="24" id="placaSemirremolque" placeholder="XYZ-987">
       </div>
 
       <div class="col-6">
         <label class="form-label" for="modelo">Modelo</label>
-        <input type="text" class="form-control" name="modelo" placeholder="Ej. 2022" id="modelo">
+        <input type="text" class="form-control" name="modelo" maxlength="80" placeholder="Ej. 2022" id="modelo">
       </div>
       <div class="col-6">
         <label class="form-label" for="fechaSoat">Fecha SOAT</label>
@@ -148,11 +149,11 @@
       </div>
       <div class="col-6">
         <label class="form-label" for="gps">GPS</label>
-        <input type="text" class="form-control" name="gps" placeholder="S/N" id="gps">
+        <input type="text" class="form-control" name="gps" maxlength="120" placeholder="S/N" id="gps">
       </div>
       <div class="col-12">
         <label class="form-label" for="tarjetaProp">Tarjeta de Propiedad</label>
-        <input type="text" class="form-control" name="tarjetaProp" placeholder="S/N" id="tarjetaProp">
+        <input type="text" class="form-control" name="tarjetaProp" maxlength="120" placeholder="S/N" id="tarjetaProp">
       </div>
     </div>
   </div>
@@ -212,7 +213,7 @@
   <!-- EVIDENCIA: VARIAS FOTOS -->
   <div class="section-card">
     <h2 class="section-title"><i class="fa-solid fa-camera" aria-hidden="true"></i>Evidencia Fotográfica</h2>
-    <small class="text-muted d-block mb-2">Puedes agregar varias fotos (placa, vehículo, daños, etc.)</small>
+    <small class="text-muted d-block mb-2">Puedes agregar hasta seis fotos (placa, vehículo, daños, etc.)</small>
     <label class="photo-add-btn">
       <i class="fa-solid fa-plus me-1"></i> Agregar foto
       <input type="file" accept="image/*" capture="environment" id="fotoInput" multiple class="visually-hidden">
@@ -232,8 +233,12 @@
   </div>
 
   <!-- BOTÓN -->
+  <div id="inspection-challenge" class="mb-2" aria-label="Verificación del envío"></div>
+  <p id="inspection-save-status" role="status" aria-live="polite" style="overflow-wrap:anywhere"></p>
+  <button type="button" class="btn btn-outline-secondary" id="inspection-reload-challenge" hidden>Reintentar verificación</button>
+  <button type="button" class="btn btn-outline-secondary" id="inspection-start-next" hidden>Nueva inspección</button>
   <div class="d-grid mt-3">
-    <button type="submit" class="btn btn-primary btn-lg fw-bold checklist-submit">
+    <button type="submit" disabled class="btn btn-primary btn-lg fw-bold checklist-submit">
       <i class="fa-solid fa-paper-plane me-2"></i>Enviar Inspección
     </button>
   </div>
@@ -251,16 +256,16 @@
   </div>
 </div>
 
-<div class="toast-ok" id="toastOk" role="status">✅ Inspección enviada con éxito</div>
 <div class="spinner-overlay" id="spinner">
   <div class="spinner-border text-light mb-2" role="status"></div>
   <span>Enviando…</span>
 </div>
 
+<script src="/checklist-intake.js?v=native-v1"></script>
 <script>
-const ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbwTBTO-wMKFs9ogYH3qELSk8rx14WnWWy6mM6qIKu_dr0wsgWq-heR_Q1V9LvCKKoNp/exec';
 
-document.getElementById('fecha').valueAsDate = new Date();
+const bogotaToday=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(part=>[part.type,part.value]));
+document.getElementById('fecha').value=bogotaToday.year+'-'+bogotaToday.month+'-'+bogotaToday.day;
 
 // Items con escala por item: BMN, ORM, AMB, SN, SNA
 const ITEMS = {
@@ -370,7 +375,7 @@ Object.entries(ITEMS).forEach(([sec, list]) => {
       <div class="item-row" data-item data-scale="${item.scale}">
         <div class="item-label">${item.label}</div>
         <div class="btn-group-3" role="group">${buttons}</div>
-        <input type="text" class="obs-input" placeholder="Observación (opcional)" data-obs="${id}">
+        <input type="text" class="obs-input" placeholder="Observación (opcional)" maxlength="600" data-obs="${id}">
       </div>
     `);
   });
@@ -477,64 +482,71 @@ document.getElementById('clearSignature').addEventListener('click', () => {
 function encodeSignature() {
   if (!signatureStrokes.some(stroke => stroke.length >= 2)) return null;
   const output = document.createElement('canvas');
-  // The current store truncates Base64 beyond 30,000 characters. Downscale
-  // before sending; never submit a PNG that would be truncated there.
-  for (const width of [540, 420, 320, 240]) {
+  // Preserve the signature while staying within the native evidence limit.
+  for (const width of [720, 540, 420, 320, 240]) {
     output.width = width;
     output.height = Math.round(width * 140 / 540);
     renderSignature(output);
     const png = output.toDataURL('image/png');
-    if (png.startsWith('data:image/png;base64,') && png.length <= 30000) return png;
+    if (png.startsWith('data:image/png;base64,') && png.length <= 60000) return png;
   }
   return null;
 }
 
 let fotosBase64 = [];
-document.getElementById('fotoInput').addEventListener('change', async e => {
+let loadingPhotos = false;
+const photoInput=document.getElementById('fotoInput');
+photoInput.addEventListener('change', async e => {
+  if (loadingPhotos) return;
   const files = Array.from(e.target.files || []);
-  for (const f of files) {
-    if (!f.type.startsWith('image/')) continue;
-    const dataUrl = await new Promise(r => {
-      const fr = new FileReader();
-      fr.onload = ev => r(ev.target.result);
-      fr.readAsDataURL(f);
-    });
-    const compressed = await compressImage(dataUrl, 900, 14000);
-    fotosBase64.push(compressed);
+  if (files.length + fotosBase64.length > 6) {
+    alert('Puedes adjuntar hasta 6 fotos. Quita una antes de agregar otra.');
+    e.target.value='';
+    return;
   }
-  renderPhotos();
-  e.target.value = '';
+  loadingPhotos=true;photoInput.disabled=true;
+  try {
+    const pendingPhotos=[];
+    for (const file of files) {
+      if (!file.type.startsWith('image/') || file.size>12000000)
+        throw Error('Selecciona imágenes de máximo 12 MB cada una.');
+      const dataUrl = await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(Error('No se pudo leer la foto.'));
+        reader.readAsDataURL(file);
+      });
+      pendingPhotos.push(await compressImage(dataUrl));
+    }
+    fotosBase64.push(...pendingPhotos);
+    renderPhotos();
+  } catch (error) {
+    alert(error.message || 'No se pudo preparar la selección de fotos.');
+  } finally {
+    loadingPhotos=false;photoInput.disabled=false;e.target.value='';
+  }
 });
-
-function compressImage(dataUrl, maxDim, maxLength) {
-  return new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => {
-      let w = img.width, h = img.height;
-      if (w > maxDim || h > maxDim) {
-        if (w > h) { h = h * maxDim / w; w = maxDim; }
-        else      { w = w * maxDim / h; h = maxDim; }
+function compressImage(dataUrl) {
+  return new Promise((resolve,reject)=>{
+    const img=new Image();
+    img.onload=()=>{
+      const c=document.createElement('canvas');
+      for (const size of [1000,850,700,520,350]) {
+        const ratio=Math.min(1,size/Math.max(img.naturalWidth,img.naturalHeight));
+        c.width=Math.max(1,Math.round(img.naturalWidth*ratio));
+        c.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+        const context=c.getContext('2d');
+        if (!context) return reject(Error('No se pudo preparar la foto.'));
+        context.drawImage(img,0,0,c.width,c.height);
+        for (const quality of [.82,.68,.55,.45]) {
+          const result=c.toDataURL('image/jpeg',quality);
+          if (result.startsWith('data:image/jpeg;base64,') && result.length<=60000) return resolve(result);
+        }
       }
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      const context = c.getContext('2d');
-      context.drawImage(img, 0, 0, w, h);
-      let quality = 0.7;
-      let result = c.toDataURL('image/jpeg', quality);
-      while (result.length > maxLength && quality > 0.35) {
-        quality -= 0.08;
-        result = c.toDataURL('image/jpeg', quality);
-      }
-      if (result.length > maxLength) {
-        const scale = Math.sqrt(maxLength / result.length);
-        c.width = Math.max(320, Math.floor(w * scale));
-        c.height = Math.max(240, Math.floor(h * scale));
-        context.drawImage(img, 0, 0, c.width, c.height);
-        result = c.toDataURL('image/jpeg', 0.45);
-      }
-      resolve(result);
+      reject(Error('La foto es demasiado grande. Usa otra imagen.'));
     };
-    img.src = dataUrl;
+    img.onerror=()=>reject(Error('No se pudo abrir la imagen.'));
+    img.src=dataUrl;
   });
 }
 
@@ -550,67 +562,39 @@ function renderPhotos() {
 
 window.removePhoto = i => { fotosBase64.splice(i, 1); renderPhotos(); };
 
-function toast(msg) {
-  const t = document.getElementById('toastOk');
-  t.textContent = msg;
-  t.style.display = 'block';
-  setTimeout(() => t.style.display = 'none', 2500);
-}
-
-document.getElementById('checklistForm').addEventListener('submit', async e => {
+document.getElementById('checklistForm').addEventListener('submit', e => {
   e.preventDefault();
-
-  const firmaBase64 = encodeSignature();
-  if (!firmaBase64) {
-    signatureMessage.textContent = 'Para enviar, dibuja la firma del conductor en el recuadro.';
-    canvas.focus();
-    return;
-  }
-
-  const answered = document.querySelectorAll('[data-item] input[type=radio]:checked').length;
-  if (answered < allItems.length) {
-    if (!confirm(`Faltan ${allItems.length - answered} items por responder. ¿Enviar de todas formas?`)) return;
-  }
-
-  if (!placaSemiWrap.classList.contains('hidden') && !placaSemiInput.value.trim()) {
-    alert('Para Patineta o Tractomula, la placa del semirremolque es obligatoria.');
-    placaSemiInput.focus();
-    return;
-  }
-
-  const items = [];
-  document.querySelectorAll('[data-item]').forEach(row => {
-    const radio = row.querySelector('input[type=radio]:checked');
-    const obs = row.querySelector('[data-obs]').value || '';
-    if (radio) {
-      items.push({ label: row.querySelector('.item-label').textContent, scale: row.dataset.scale, value: radio.value, obs });
+  void globalThis.IncargoInspectionIntake.send(() => {
+    if (loadingPhotos) {
+      alert('Espera a que terminen de prepararse las fotos.');
+      return null;
     }
-  });
-
-  const fd = new FormData(e.target);
-  const payload = Object.fromEntries(fd.entries());
-
-  payload.tipoTransporte = Array.from(document.querySelectorAll('input[name="tipoTransporte"]:checked')).map(c => c.value);
-  payload.items = items;
-  payload.firma = firmaBase64;
-  payload.fotos = fotosBase64;
-
-  document.getElementById('spinner').style.display = 'flex';
-
-  try {
-    await fetch(ENDPOINT_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload)
+    const firma = encodeSignature();
+    if (!firma) {
+      signatureMessage.textContent = 'Para enviar, dibuja la firma del conductor en el recuadro.';
+      canvas.focus();return null;
+    }
+    const answered=document.querySelectorAll('[data-item] input[type=radio]:checked').length;
+    if (answered<allItems.length &&
+        !confirm('Faltan '+(allItems.length-answered)+' ítems por responder. ¿Enviar de todas formas?')) return null;
+    if (!placaSemiWrap.classList.contains('hidden') && !placaSemiInput.value.trim()) {
+      alert('Para Patineta o Tractomula, la placa del semirremolque es obligatoria.');
+      placaSemiInput.focus();return null;
+    }
+    const fd=new FormData(e.target);
+    const fields=['fecha','ciudad','empresa','conductor','licencia','placa','claseVehiculo','tipoCarroceria','placaSemirremolque','modelo','fechaSoat','fechaTecno','gps','tarjetaProp'];
+    const payload=Object.fromEntries(fields.map(name=>[name,String(fd.get(name)??'')]));
+    payload.tipoTransporte=fd.getAll('tipoTransporte').map(String);
+    payload.items=[];
+    document.querySelectorAll('[data-item]').forEach(row=>{
+      const value=row.querySelector('input[type=radio]:checked')?.value||'';
+      const obs=row.querySelector('[data-obs]').value||'';
+      if (value || obs.trim()) payload.items.push({label:row.querySelector('.item-label').textContent,scale:row.dataset.scale,value,obs});
     });
-    document.getElementById('spinner').style.display = 'none';
-    toast('✅ Inspección enviada con éxito');
-    setTimeout(() => location.reload(), 2000);
-  } catch (err) {
-    document.getElementById('spinner').style.display = 'none';
-    alert('Error al enviar: ' + err.message);
-  }
+    payload.firma=firma;
+    payload.fotos=[...fotosBase64];
+    return payload;
+  });
 });
 </script>
 </body>

@@ -46,7 +46,6 @@ function createHandler({fetchImpl=fetch,env=process.env}={}) {
         return answer(200,{verification:cfg.verification,...(cfg.verification==="turnstile"?{siteKey:env.INCARGO_NATIVE_INSPECTIONS_TURNSTILE_SITEKEY}:{})});
       } catch {return answer(503,{error:"No está disponible el guardado confirmado."});}
     }
-    if (req.method==="POST") return answer(503,{error:"Guardado directo aún no habilitado."});
     const ip=req.headers["x-vercel-forwarded-for"];
     if (req.headers.origin!==cfg.target.origin ||
         (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"]!=="same-origin") ||
